@@ -1,7 +1,7 @@
 name: API Test Automation (Self-Test)
 
-# This workflow tests the action itself using the sample collections.
-# It also serves as a living example of how to use the action.
+# This workflow tests the action itself using a live public API.
+# It serves as proof the action works and as a living example.
 
 on:
   push:
@@ -10,56 +10,33 @@ on:
     branches: [main]
 
 jobs:
-  test-rest:
-    name: Test REST Collection
+  demo-test:
+    name: Demo - JSONPlaceholder API
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Run REST CRUD tests
+      - name: Run demo API tests
         uses: ./
-        id: rest-tests
+        id: demo-tests
         with:
-          collection: collections/rest/crud-operations.postman_collection.json
-          environment: environments/dev.postman_environment.json
-          report-title: "REST CRUD Test Report"
-          report-export-path: newman-reports/rest-crud.html
-          slack-webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          collection: collections/demo/jsonplaceholder.postman_collection.json
+          environment: environments/demo.postman_environment.json
+          report-title: "JSONPlaceholder Demo Report"
+          report-export-path: newman-reports/demo-report.html
+          delay-request: "100"
 
-      - name: Upload report
+      - name: Upload test report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rest-crud-report
+          name: demo-test-report
           path: newman-reports/
+          retention-days: 14
 
       - name: Print results
         if: always()
         run: |
-          echo "Status: ${{ steps.rest-tests.outputs.status }}"
-          echo "Tests: ${{ steps.rest-tests.outputs.passed-tests }}/${{ steps.rest-tests.outputs.total-tests }}"
-
-  test-graphql:
-    name: Test GraphQL Collection
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Run GraphQL tests
-        uses: ./
-        id: gql-tests
-        with:
-          collection: collections/graphql/graphql-operations.postman_collection.json
-          environment: environments/dev.postman_environment.json
-          report-title: "GraphQL Test Report"
-          report-export-path: newman-reports/graphql.html
-          postman-sync: "true"
-          postman-api-key: ${{ secrets.POSTMAN_API_KEY }}
-          postman-workspace-id: ${{ secrets.POSTMAN_WORKSPACE_ID }}
-
-      - name: Upload report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: graphql-report
-          path: newman-reports/
+          echo "Status: ${{ steps.demo-tests.outputs.status }}"
+          echo "Tests: ${{ steps.demo-tests.outputs.passed-tests }}/${{ steps.demo-tests.outputs.total-tests }}"
+          echo "Requests: ${{ steps.demo-tests.outputs.total-requests }}"
