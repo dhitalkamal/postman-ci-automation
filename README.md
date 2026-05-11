@@ -1,179 +1,235 @@
 # Postman CI Automation
 
-Automate your API testing with GitHub Actions and Newman. Run Postman collections on every push, pull request, or on a schedule — with HTML reports and Slack notifications built in.
+[![GitHub Marketplace](https://img.shields.io/badge/Marketplace-Postman%20CI%20Automation-blue?logo=github)](https://github.com/marketplace/actions/postman-ci-automation)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-Supports both **REST** and **GraphQL** APIs out of the box.
+A GitHub Action that runs your Postman collections in CI/CD using Newman, generates HTML reports, auto-syncs collections to Postman, and sends Slack notifications.
+
+**One line in your workflow. Full API testing pipeline.**
+
+```yaml
+- uses: dhitalkamal/postman-ci-automation@v1
+  with:
+    collection: tests/my-api.postman_collection.json
+```
 
 ---
 
 ## Features
 
-- **Automated CI/CD testing** — runs on push, PR, schedule, or manual trigger
-- **REST & GraphQL** sample collections with real-world test patterns
-- **Multi-environment support** — dev, staging, production configs included
-- **HTML test reports** — beautiful reports uploaded as GitHub Actions artifacts
-- **Slack notifications** — get notified on pass/fail with full context
-- **Zero cost** — uses only free, open-source tools
+- **Run Postman collections in CI** — Powered by Newman, triggered on push/PR/schedule
+- **HTML test reports** — Beautiful reports uploaded as GitHub Actions artifacts
+- **Auto-sync to Postman** — Push collection changes to your Postman workspace automatically
+- **Slack notifications** — Get notified on pass/fail with test stats and run links
+- **Multi-environment** — Switch between dev/staging/production configs
+- **Structured outputs** — Use test results in downstream workflow steps
+- **REST & GraphQL** — Sample collections included for both
 
 ---
 
 ## Quick Start
 
-### 1. Clone the repo
+### 1. Export your Postman collection
 
-```bash
-git clone https://github.com/YOUR_USERNAME/postman-ci-automation.git
-cd postman-ci-automation
-```
+In Postman: right-click collection → Export → Collection v2.1 → save to your repo.
 
-### 2. Add your Postman collections
+### 2. Add the workflow
 
-Replace the sample collections in `collections/` with your own exported Postman collections, or modify the existing ones to match your API.
-
-### 3. Configure environments
-
-Edit the files in `environments/` with your actual API URLs and credentials:
-
-```
-environments/
-├── dev.postman_environment.json        # Local development
-├── staging.postman_environment.json    # Staging server
-└── production.postman_environment.json # Production (use with caution)
-```
-
-> **Important:** Never commit real secrets. Use GitHub Secrets for tokens and passwords (see below).
-
-### 4. Set up GitHub Secrets
-
-Go to your repo → Settings → Secrets and variables → Actions, and add:
-
-| Secret | Description |
-|--------|-------------|
-| `SLACK_WEBHOOK_URL` | Slack incoming webhook URL (optional) |
-
-For environment-specific secrets, update the workflow to use `${{ secrets.YOUR_SECRET }}` instead of hardcoded values.
-
-### 5. Push and watch it run
-
-```bash
-git add .
-git commit -m "Set up API test automation"
-git push origin main
-```
-
-Your tests will run automatically. Check the **Actions** tab in GitHub.
-
----
-
-## Project Structure
-
-```
-postman-ci-automation/
-├── .github/
-│   └── workflows/
-│       └── api-tests.yml              # Main CI/CD workflow
-├── collections/
-│   ├── rest/
-│   │   ├── crud-operations.postman_collection.json
-│   │   └── authentication.postman_collection.json
-│   └── graphql/
-│       └── graphql-operations.postman_collection.json
-├── environments/
-│   ├── dev.postman_environment.json
-│   ├── staging.postman_environment.json
-│   └── production.postman_environment.json
-├── scripts/
-│   └── slack-notify.js                # Slack webhook notification script
-├── .gitignore
-├── package.json
-├── CONTRIBUTING.md
-├── LICENSE
-└── README.md
-```
-
----
-
-## How It Works
-
-1. **Trigger** — A push, PR, schedule, or manual dispatch triggers the workflow
-2. **Environment Selection** — The workflow picks the right environment (dev for branches, staging for main)
-3. **Newman Runs** — Each collection runs via Newman with the selected environment
-4. **Reports Generated** — HTML reports are created and uploaded as artifacts
-5. **Slack Notified** — Results are posted to your Slack channel
-
----
-
-## Adding Your Own Collections
-
-### Export from Postman
-
-1. Open Postman
-2. Right-click your collection → **Export**
-3. Choose **Collection v2.1** format
-4. Save to `collections/rest/` or `collections/graphql/`
-
-### Update the workflow
-
-Edit `.github/workflows/api-tests.yml` and add your collection to the matrix:
+Create `.github/workflows/api-tests.yml`:
 
 ```yaml
-strategy:
-  matrix:
-    collection:
-      - collections/rest/your-new-collection.postman_collection.json
+name: API Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  api-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run API tests
+        uses: dhitalkamal/postman-ci-automation@v1
+        with:
+          collection: path/to/your-collection.postman_collection.json
+          environment: path/to/your-environment.postman_environment.json
+```
+
+### 3. Push and watch
+
+Your API tests now run on every push and PR.
+
+---
+
+## Inputs
+
+| Input | Required | Default | Description |
+|-------|----------|---------|-------------|
+| `collection` | **Yes** | — | Path to Postman collection JSON |
+| `environment` | No | `""` | Path to environment JSON |
+| `globals` | No | `""` | Path to globals JSON |
+| `iteration-data` | No | `""` | Path to CSV/JSON data file |
+| `iteration-count` | No | `"1"` | Number of iterations |
+| `delay-request` | No | `"0"` | Delay between requests (ms) |
+| `timeout-request` | No | `"10000"` | Request timeout (ms) |
+| `bail` | No | `"false"` | Stop on first failure |
+| `reporters` | No | `"cli,htmlextra"` | Newman reporters |
+| `report-title` | No | `"API Test Report"` | HTML report title |
+| `report-export-path` | No | `"newman-reports/report.html"` | Report output path |
+| `postman-sync` | No | `"false"` | Auto-sync collection to Postman |
+| `postman-api-key` | No | `""` | Postman API key (use secrets) |
+| `postman-workspace-id` | No | `""` | Target Postman workspace ID |
+| `slack-webhook-url` | No | `""` | Slack webhook URL (use secrets) |
+| `slack-channel` | No | `""` | Override Slack channel |
+| `slack-mention` | No | `""` | Mention on failure (`@here`, `<@USER>`) |
+
+## Outputs
+
+| Output | Description |
+|--------|-------------|
+| `status` | `"passed"` or `"failed"` |
+| `total-tests` | Total assertions run |
+| `passed-tests` | Passed assertions |
+| `failed-tests` | Failed assertions |
+| `total-requests` | Total HTTP requests |
+| `report-path` | Path to HTML report |
+| `postman-sync-status` | `"synced"`, `"skipped"`, or `"failed"` |
+
+---
+
+## Usage Examples
+
+### Basic — run tests on push
+
+```yaml
+- uses: dhitalkamal/postman-ci-automation@v1
+  with:
+    collection: tests/api.postman_collection.json
+```
+
+### With environment and reports
+
+```yaml
+- uses: dhitalkamal/postman-ci-automation@v1
+  id: api-tests
+  with:
+    collection: tests/api.postman_collection.json
+    environment: tests/staging.postman_environment.json
+    report-title: "Staging API Report"
+    report-export-path: reports/staging.html
+
+- uses: actions/upload-artifact@v4
+  if: always()
+  with:
+    name: test-report
+    path: reports/
+```
+
+### Auto-sync to Postman
+
+Every time you push collection changes, they automatically appear in your Postman workspace:
+
+```yaml
+- uses: dhitalkamal/postman-ci-automation@v1
+  with:
+    collection: tests/api.postman_collection.json
+    postman-sync: "true"
+    postman-api-key: ${{ secrets.POSTMAN_API_KEY }}
+    postman-workspace-id: ${{ secrets.POSTMAN_WORKSPACE_ID }}
+```
+
+### With Slack notifications
+
+```yaml
+- uses: dhitalkamal/postman-ci-automation@v1
+  with:
+    collection: tests/api.postman_collection.json
+    slack-webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+    slack-mention: "@here"
+```
+
+### Multi-collection matrix
+
+```yaml
+jobs:
+  api-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Users API
+            collection: tests/users.postman_collection.json
+          - name: Orders API
+            collection: tests/orders.postman_collection.json
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dhitalkamal/postman-ci-automation@v1
+        with:
+          collection: ${{ matrix.collection }}
+          report-title: "${{ matrix.name }}"
+```
+
+### Use outputs in downstream steps
+
+```yaml
+- uses: dhitalkamal/postman-ci-automation@v1
+  id: tests
+  with:
+    collection: tests/api.postman_collection.json
+
+- name: Check results
+  if: always()
+  run: |
+    echo "Status: ${{ steps.tests.outputs.status }}"
+    echo "Passed: ${{ steps.tests.outputs.passed-tests }}/${{ steps.tests.outputs.total-tests }}"
+    if [ "${{ steps.tests.outputs.status }}" == "failed" ]; then
+      echo "::error::API tests failed!"
+      exit 1
+    fi
 ```
 
 ---
 
-## Running Tests Locally
+## Setup Guides
 
-Install Newman globally:
+### Postman API Key
 
-```bash
-npm install -g newman newman-reporter-htmlextra
+1. Go to [Postman Settings → API Keys](https://postman.co/settings/me/api-keys)
+2. Generate a new key
+3. Add as `POSTMAN_API_KEY` in GitHub repo → Settings → Secrets
+
+### Postman Workspace ID
+
+1. Open your workspace in Postman
+2. The ID is in the URL: `https://app.getpostman.com/workspaces/YOUR_WORKSPACE_ID`
+3. Add as `POSTMAN_WORKSPACE_ID` in GitHub Secrets
+
+### Slack Webhook
+
+1. Go to [Slack API → Create App](https://api.slack.com/apps) → From Scratch
+2. Enable Incoming Webhooks → Add New Webhook to Workspace
+3. Copy the URL → add as `SLACK_WEBHOOK_URL` in GitHub Secrets
+
+---
+
+## Sample Collections
+
+This repo includes sample collections you can use as templates:
+
+```
+collections/
+├── rest/
+│   ├── crud-operations.postman_collection.json    # Full CRUD test suite
+│   └── authentication.postman_collection.json     # Auth flow tests
+└── graphql/
+    └── graphql-operations.postman_collection.json  # GraphQL query/mutation tests
 ```
 
-Run a collection:
-
-```bash
-newman run collections/rest/crud-operations.postman_collection.json \
-  --environment environments/dev.postman_environment.json \
-  --reporters cli,htmlextra \
-  --reporter-htmlextra-export reports/local-report.html
-```
-
----
-
-## Slack Setup
-
-1. Go to [Slack API](https://api.slack.com/apps) → Create New App → From Scratch
-2. Enable **Incoming Webhooks** → Add New Webhook to Workspace
-3. Copy the webhook URL
-4. Add it as `SLACK_WEBHOOK_URL` in GitHub Secrets
-
----
-
-## Manual Trigger
-
-You can run tests manually from the Actions tab:
-
-1. Go to **Actions** → **API Test Automation**
-2. Click **Run workflow**
-3. Select the environment (dev / staging / production)
-4. Click **Run**
-
----
-
-## Writing Effective Tests
-
-Tips for tests that actually catch bugs:
-
-- **Validate response structure**, not just status codes
-- **Check data types** — ensure numbers are numbers, arrays are arrays
-- **Test error cases** — missing fields, invalid IDs, expired tokens
-- **Assert response times** — catch performance regressions early
-- **Chain requests** — create → read → update → delete flows
-- **Use variables** — store IDs from create requests for subsequent tests
+See the [examples/](examples/) folder for ready-to-copy workflow files.
 
 ---
 
@@ -181,8 +237,6 @@ Tips for tests that actually catch bugs:
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 
----
-
 ## License
 
-MIT License — see [LICENSE](LICENSE) for details.
+MIT — see [LICENSE](LICENSE).

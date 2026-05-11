@@ -1,0 +1,157 @@
+name: "Postman CI Automation"
+description: "Run Postman collections via Newman in CI/CD, generate HTML reports, sync to Postman, and send Slack notifications."
+author: "dhitalkamal"
+
+branding:
+  icon: "check-circle"
+  color: "orange"
+
+inputs:
+  collection:
+    description: "Path to Postman collection JSON file (relative to repo root)"
+    required: true
+  environment:
+    description: "Path to Postman environment JSON file (relative to repo root)"
+    required: false
+    default: ""
+  globals:
+    description: "Path to Postman globals JSON file (relative to repo root)"
+    required: false
+    default: ""
+  iteration-data:
+    description: "Path to CSV/JSON data file for iteration runs"
+    required: false
+    default: ""
+  iteration-count:
+    description: "Number of iterations to run"
+    required: false
+    default: "1"
+  delay-request:
+    description: "Delay between requests in milliseconds"
+    required: false
+    default: "0"
+  timeout-request:
+    description: "Request timeout in milliseconds"
+    required: false
+    default: "10000"
+  bail:
+    description: "Stop on first test failure (true/false)"
+    required: false
+    default: "false"
+  reporters:
+    description: "Comma-separated Newman reporters (cli, htmlextra, json)"
+    required: false
+    default: "cli,htmlextra"
+  report-title:
+    description: "Title for the HTML report"
+    required: false
+    default: "API Test Report"
+  report-export-path:
+    description: "Path to export the HTML report"
+    required: false
+    default: "newman-reports/report.html"
+  postman-api-key:
+    description: "Postman API key for syncing collections to Postman workspace"
+    required: false
+    default: ""
+  postman-workspace-id:
+    description: "Postman workspace ID to sync collections to"
+    required: false
+    default: ""
+  postman-sync:
+    description: "Enable auto-sync of collection to Postman (true/false)"
+    required: false
+    default: "false"
+  slack-webhook-url:
+    description: "Slack incoming webhook URL for notifications"
+    required: false
+    default: ""
+  slack-channel:
+    description: "Override Slack channel (optional, uses webhook default)"
+    required: false
+    default: ""
+  slack-mention:
+    description: "Slack user/group to mention on failure (e.g., @here, @channel, <@USER_ID>)"
+    required: false
+    default: ""
+
+outputs:
+  status:
+    description: "Test result: 'passed' or 'failed'"
+    value: ${{ steps.run-tests.outputs.status }}
+  total-tests:
+    description: "Total number of tests run"
+    value: ${{ steps.run-tests.outputs.total_tests }}
+  passed-tests:
+    description: "Number of passed tests"
+    value: ${{ steps.run-tests.outputs.passed_tests }}
+  failed-tests:
+    description: "Number of failed tests"
+    value: ${{ steps.run-tests.outputs.failed_tests }}
+  total-requests:
+    description: "Total number of requests executed"
+    value: ${{ steps.run-tests.outputs.total_requests }}
+  report-path:
+    description: "Path to the generated HTML report"
+    value: ${{ steps.run-tests.outputs.report_path }}
+  postman-sync-status:
+    description: "Postman sync result: 'synced', 'skipped', or 'failed'"
+    value: ${{ steps.postman-sync.outputs.sync_status }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: "18"
+
+    - name: Install Newman and reporters
+      shell: bash
+      run: |
+        npm install -g newman newman-reporter-htmlextra
+
+    - name: Run Newman tests
+      id: run-tests
+      shell: bash
+      env:
+        INPUT_COLLECTION: ${{ inputs.collection }}
+        INPUT_ENVIRONMENT: ${{ inputs.environment }}
+        INPUT_GLOBALS: ${{ inputs.globals }}
+        INPUT_ITERATION_DATA: ${{ inputs.iteration-data }}
+        INPUT_ITERATION_COUNT: ${{ inputs.iteration-count }}
+        INPUT_DELAY_REQUEST: ${{ inputs.delay-request }}
+        INPUT_TIMEOUT_REQUEST: ${{ inputs.timeout-request }}
+        INPUT_BAIL: ${{ inputs.bail }}
+        INPUT_REPORTERS: ${{ inputs.reporters }}
+        INPUT_REPORT_TITLE: ${{ inputs.report-title }}
+        INPUT_REPORT_EXPORT_PATH: ${{ inputs.report-export-path }}
+      run: |
+        ${{ github.action_path }}/scripts/run-tests.sh
+
+    - name: Sync to Postman
+      id: postman-sync
+      if: inputs.postman-sync == 'true' && inputs.postman-api-key != ''
+      shell: bash
+      env:
+        POSTMAN_API_KEY: ${{ inputs.postman-api-key }}
+        POSTMAN_WORKSPACE_ID: ${{ inputs.postman-workspace-id }}
+        INPUT_COLLECTION: ${{ inputs.collection }}
+      run: |
+        node ${{ github.action_path }}/scripts/postman-sync.js
+
+    - name: Send Slack notification
+      if: always() && inputs.slack-webhook-url != ''
+      shell: bash
+      env:
+        SLACK_WEBHOOK_URL: ${{ inputs.slack-webhook-url }}
+        SLACK_CHANNEL: ${{ inputs.slack-channel }}
+        SLACK_MENTION: ${{ inputs.slack-mention }}
+        TEST_STATUS: ${{ steps.run-tests.outputs.status }}
+        TOTAL_TESTS: ${{ steps.run-tests.outputs.total_tests }}
+        PASSED_TESTS: ${{ steps.run-tests.outputs.passed_tests }}
+        FAILED_TESTS: ${{ steps.run-tests.outputs.failed_tests }}
+        TOTAL_REQUESTS: ${{ steps.run-tests.outputs.total_requests }}
+        POSTMAN_SYNC_STATUS: ${{ steps.postman-sync.outputs.sync_status }}
+      run: |
+        node ${{ github.action_path }}/scripts/slack-notify.js

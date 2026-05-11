@@ -1,0 +1,32 @@
+# ─────────────────────────────────────────────────────────────
+# Example: Postman Sync Only
+# Automatically syncs your local Postman collections to your
+# Postman workspace whenever they change — no tests needed.
+# ─────────────────────────────────────────────────────────────
+name: Sync Collections to Postman
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "collections/**"
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        collection:
+          - collections/users-api.postman_collection.json
+          - collections/orders-api.postman_collection.json
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sync to Postman
+        uses: dhitalkamal/postman-ci-automation@v1
+        with:
+          collection: ${{ matrix.collection }}
+          reporters: "cli"
+          postman-sync: "true"
+          postman-api-key: ${{ secrets.POSTMAN_API_KEY }}
+          postman-workspace-id: ${{ secrets.POSTMAN_WORKSPACE_ID }}

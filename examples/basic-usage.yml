@@ -1,0 +1,23 @@
+# ─────────────────────────────────────────────────────────────
+# Example: Basic API Testing
+# Copy this to .github/workflows/api-tests.yml in your repo
+# ─────────────────────────────────────────────────────────────
+name: API Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  api-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run API tests
+        uses: dhitalkamal/postman-ci-automation@v1
+        with:
+          collection: tests/my-api.postman_collection.json
+          environment: tests/staging.postman_environment.json

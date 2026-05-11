@@ -1,0 +1,86 @@
+# ─────────────────────────────────────────────────────────────
+# Example: Full-Featured Setup
+# Includes: multi-collection matrix, reports, Postman sync,
+#           Slack notifications, and manual environment trigger
+# ─────────────────────────────────────────────────────────────
+name: API Test Suite
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Environment to test"
+        required: true
+        default: "staging"
+        type: choice
+        options: [dev, staging, production]
+  schedule:
+    - cron: "0 8 * * *" # Daily at 8 AM UTC
+
+jobs:
+  api-tests:
+    name: "Test: ${{ matrix.collection-name }}"
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - collection-name: "User API"
+            collection: tests/users.postman_collection.json
+          - collection-name: "Auth API"
+            collection: tests/auth.postman_collection.json
+          - collection-name: "Orders API"
+            collection: tests/orders.postman_collection.json
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select environment
+        id: env
+        run: |
+          if [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
+            echo "file=tests/environments/${{ github.event.inputs.environment }}.postman_environment.json" >> $GITHUB_OUTPUT
+          elif [ "${{ github.ref }}" == "refs/heads/main" ]; then
+            echo "file=tests/environments/staging.postman_environment.json" >> $GITHUB_OUTPUT
+          else
+            echo "file=tests/environments/dev.postman_environment.json" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Run API tests
+        uses: dhitalkamal/postman-ci-automation@v1
+        id: tests
+        with:
+          collection: ${{ matrix.collection }}
+          environment: ${{ steps.env.outputs.file }}
+          bail: "true"
+          delay-request: "100"
+          timeout-request: "15000"
+          report-title: "${{ matrix.collection-name }} Test Report"
+          report-export-path: "newman-reports/${{ matrix.collection-name }}.html"
+
+          # Auto-sync collection to Postman
+          postman-sync: "true"
+          postman-api-key: ${{ secrets.POSTMAN_API_KEY }}
+          postman-workspace-id: ${{ secrets.POSTMAN_WORKSPACE_ID }}
+
+          # Slack notifications
+          slack-webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          slack-mention: "@here"
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-${{ matrix.collection-name }}
+          path: newman-reports/
+          retention-days: 14
+
+      - name: Fail if tests failed
+        if: steps.tests.outputs.status == 'failed'
+        run: |
+          echo "❌ ${{ matrix.collection-name }}: ${{ steps.tests.outputs.failed-tests }} tests failed"
+          exit 1

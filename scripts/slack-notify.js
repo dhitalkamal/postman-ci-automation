@@ -1,18 +1,21 @@
 /**
- * Slack Notification Script for API Test Results
+ * Slack Notification Script for Postman CI Automation Action
  *
- * Sends a formatted Slack message via webhook with test results.
- * Used by the GitHub Actions workflow after tests complete.
+ * Sends a formatted Slack message with test results, Postman sync status,
+ * and a link to the GitHub Actions run.
  *
- * Required environment variables:
- *   SLACK_WEBHOOK_URL  - Your Slack incoming webhook URL
- *   TEST_RESULT        - Overall result: "success" or "failure"
- *   TEST_EMOJI         - Emoji for the result
- *   TEST_COLOR         - Hex color for the Slack attachment
- *   REST_RESULT        - Result of REST API tests
- *   GRAPHQL_RESULT     - Result of GraphQL API tests
+ * Environment variables (set by action.yml):
+ *   SLACK_WEBHOOK_URL   - Slack incoming webhook URL
+ *   SLACK_CHANNEL       - Override channel (optional)
+ *   SLACK_MENTION        - User/group to mention on failure
+ *   TEST_STATUS          - "passed" or "failed"
+ *   TOTAL_TESTS          - Total assertion count
+ *   PASSED_TESTS         - Passed assertion count
+ *   FAILED_TESTS         - Failed assertion count
+ *   TOTAL_REQUESTS       - Total HTTP requests executed
+ *   POSTMAN_SYNC_STATUS  - "synced", "skipped", or "failed"
  *
- * GitHub-provided env vars (automatic):
+ * GitHub-provided (automatic):
  *   GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_REF_NAME,
  *   GITHUB_ACTOR, GITHUB_SHA, GITHUB_EVENT_NAME
  */
@@ -20,14 +23,16 @@
 const https = require("https");
 const url = require("url");
 
-// ── Gather environment variables ──────────────────────────────
 const {
   SLACK_WEBHOOK_URL,
-  TEST_RESULT,
-  TEST_EMOJI,
-  TEST_COLOR,
-  REST_RESULT,
-  GRAPHQL_RESULT,
+  SLACK_CHANNEL,
+  SLACK_MENTION,
+  TEST_STATUS = "unknown",
+  TOTAL_TESTS = "0",
+  PASSED_TESTS = "0",
+  FAILED_TESTS = "0",
+  TOTAL_REQUESTS = "0",
+  POSTMAN_SYNC_STATUS = "skipped",
   GITHUB_REPOSITORY = "unknown/repo",
   GITHUB_RUN_ID = "0",
   GITHUB_REF_NAME = "unknown",
@@ -41,25 +46,34 @@ if (!SLACK_WEBHOOK_URL) {
   process.exit(0);
 }
 
-// ── Build the Slack message ───────────────────────────────────
+// ── Build message ───────────────────────────────────────────
+const passed = TEST_STATUS === "passed";
 const runUrl = `https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}`;
 const commitShort = GITHUB_SHA.substring(0, 7);
 const timestamp = Math.floor(Date.now() / 1000);
 
-const statusIcon = (result) => (result === "success" ? "✅" : "❌");
+const syncIcon = {
+  synced: "✅ Synced to Postman",
+  skipped: "⏭️ Sync skipped",
+  failed: "❌ Sync failed",
+};
+
+const mentionText =
+  !passed && SLACK_MENTION ? `\n\ncc ${SLACK_MENTION}` : "";
 
 const payload = {
-  username: "API Test Bot",
-  icon_emoji: TEST_RESULT === "success" ? ":white_check_mark:" : ":x:",
+  username: "Postman CI Bot",
+  icon_emoji: passed ? ":white_check_mark:" : ":x:",
+  ...(SLACK_CHANNEL && { channel: SLACK_CHANNEL }),
   attachments: [
     {
-      color: TEST_COLOR,
+      color: passed ? "#36a64f" : "#dc3545",
       blocks: [
         {
           type: "header",
           text: {
             type: "plain_text",
-            text: `${TEST_EMOJI} API Tests ${TEST_RESULT === "success" ? "Passed" : "Failed"}`,
+            text: `${passed ? "✅" : "❌"} API Tests ${passed ? "Passed" : "Failed"}`,
             emoji: true,
           },
         },
@@ -84,17 +98,18 @@ const payload = {
             },
           ],
         },
-        {
-          type: "divider",
-        },
+        { type: "divider" },
         {
           type: "section",
           text: {
             type: "mrkdwn",
             text: [
-              "*Test Suite Results:*",
-              `${statusIcon(REST_RESULT)}  REST API Tests: *${REST_RESULT}*`,
-              `${statusIcon(GRAPHQL_RESULT)}  GraphQL API Tests: *${GRAPHQL_RESULT}*`,
+              "*Test Results:*",
+              `   Requests: *${TOTAL_REQUESTS}*`,
+              `   Assertions: *${PASSED_TESTS}/${TOTAL_TESTS}* passed, *${FAILED_TESTS}* failed`,
+              "",
+              `*Postman:* ${syncIcon[POSTMAN_SYNC_STATUS] || POSTMAN_SYNC_STATUS}`,
+              mentionText,
             ].join("\n"),
           },
         },
@@ -103,13 +118,9 @@ const payload = {
           elements: [
             {
               type: "button",
-              text: {
-                type: "plain_text",
-                text: "View Run Details",
-                emoji: true,
-              },
+              text: { type: "plain_text", text: "View Run Details", emoji: true },
               url: runUrl,
-              style: TEST_RESULT === "success" ? "primary" : "danger",
+              style: passed ? "primary" : "danger",
             },
           ],
         },
@@ -127,7 +138,7 @@ const payload = {
   ],
 };
 
-// ── Send the webhook ──────────────────────────────────────────
+// ── Send webhook ────────────────────────────────────────────
 const webhookUrl = new url.URL(SLACK_WEBHOOK_URL);
 const postData = JSON.stringify(payload);
 
@@ -147,16 +158,16 @@ const req = https.request(options, (res) => {
   res.on("data", (chunk) => (body += chunk));
   res.on("end", () => {
     if (res.statusCode === 200) {
-      console.log("Slack notification sent successfully!");
+      console.log("✅ Slack notification sent successfully!");
     } else {
-      console.error(`Slack webhook failed (${res.statusCode}): ${body}`);
+      console.error(`❌ Slack webhook failed (${res.statusCode}): ${body}`);
       process.exit(1);
     }
   });
 });
 
 req.on("error", (err) => {
-  console.error("Failed to send Slack notification:", err.message);
+  console.error("❌ Failed to send Slack notification:", err.message);
   process.exit(1);
 });
 
