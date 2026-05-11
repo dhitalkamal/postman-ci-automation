@@ -1,0 +1,425 @@
+{
+  "info": {
+    "name": "CRUD Operations Tests",
+    "_postman_id": "crud-ops-001",
+    "description": "Comprehensive REST API tests for Create, Read, Update, and Delete operations.\nTests validate status codes, response structure, data integrity, and error handling.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "resource_id",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "item": [
+        {
+          "name": "API Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": ["{{base_url}}"],
+              "path": ["health"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Test: API is reachable and healthy",
+                  "pm.test('API health check returns 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response time is acceptable (< 2s)', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});",
+                  "",
+                  "pm.test('Response has status field', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('status');",
+                  "    pm.expect(json.status).to.eql('ok');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Create Resource (POST)",
+      "item": [
+        {
+          "name": "Create a new resource",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Test Resource {{$timestamp}}\",\n  \"description\": \"Created by automated test\",\n  \"status\": \"active\",\n  \"priority\": \"high\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/resources",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "resources"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Resource created successfully (201)', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Response contains resource ID', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.data).to.have.property('id');",
+                  "    // Save ID for subsequent tests",
+                  "    pm.collectionVariables.set('resource_id', json.data.id);",
+                  "});",
+                  "",
+                  "pm.test('Response contains all required fields', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.data).to.have.property('title');",
+                  "    pm.expect(json.data).to.have.property('description');",
+                  "    pm.expect(json.data).to.have.property('status');",
+                  "    pm.expect(json.data).to.have.property('createdAt');",
+                  "});",
+                  "",
+                  "pm.test('Created resource has correct data', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.data.status).to.eql('active');",
+                  "    pm.expect(json.data.priority).to.eql('high');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create resource with missing required fields",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Missing title field\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/resources",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "resources"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 400 for missing required fields', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test('Error response has message', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('error');",
+                  "    pm.expect(json.error).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Read Resource (GET)",
+      "item": [
+        {
+          "name": "Get all resources (paginated)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/resources?page=1&limit=10",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "resources"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response is paginated', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('data');",
+                  "    pm.expect(json).to.have.property('pagination');",
+                  "    pm.expect(json.pagination).to.have.property('page');",
+                  "    pm.expect(json.pagination).to.have.property('totalPages');",
+                  "});",
+                  "",
+                  "pm.test('Data is an array', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.data).to.be.an('array');",
+                  "});",
+                  "",
+                  "pm.test('Response time is acceptable (< 3s)', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(3000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get single resource by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/resources/{{resource_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "resources", "{{resource_id}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Returns correct resource', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.data.id).to.eql(pm.collectionVariables.get('resource_id'));",
+                  "});",
+                  "",
+                  "pm.test('Resource has complete schema', function () {",
+                  "    const json = pm.response.json();",
+                  "    const required = ['id', 'title', 'description', 'status', 'createdAt', 'updatedAt'];",
+                  "    required.forEach(field => {",
+                  "        pm.expect(json.data).to.have.property(field);",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get non-existent resource",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/resources/non-existent-id-99999",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "resources", "non-existent-id-99999"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 404 for non-existent resource', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test('Error message is descriptive', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.error.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Update Resource (PUT/PATCH)",
+      "item": [
+        {
+          "name": "Full update resource (PUT)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Updated Resource Title\",\n  \"description\": \"Updated by automated test\",\n  \"status\": \"inactive\",\n  \"priority\": \"low\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/resources/{{resource_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "resources", "{{resource_id}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Update returns 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Resource was actually updated', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.data.title).to.eql('Updated Resource Title');",
+                  "    pm.expect(json.data.status).to.eql('inactive');",
+                  "});",
+                  "",
+                  "pm.test('updatedAt timestamp changed', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.data.updatedAt).to.not.eql(json.data.createdAt);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Partial update resource (PATCH)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"priority\": \"critical\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/resources/{{resource_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "resources", "{{resource_id}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Partial update returns 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Only patched field changed', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.data.priority).to.eql('critical');",
+                  "    // Title should remain from previous PUT",
+                  "    pm.expect(json.data.title).to.eql('Updated Resource Title');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Delete Resource (DELETE)",
+      "item": [
+        {
+          "name": "Delete the resource",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/resources/{{resource_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "resources", "{{resource_id}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Delete returns 200 or 204', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 204]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify resource is deleted",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/resources/{{resource_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "resources", "{{resource_id}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Deleted resource returns 404', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

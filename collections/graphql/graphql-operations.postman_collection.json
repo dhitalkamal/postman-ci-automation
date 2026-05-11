@@ -1,0 +1,355 @@
+{
+  "info": {
+    "name": "GraphQL Operations Tests",
+    "_postman_id": "graphql-ops-001",
+    "description": "GraphQL API tests covering queries, mutations, error handling, and schema validation.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "created_user_id",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Queries",
+      "item": [
+        {
+          "name": "Query all users",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"query GetUsers($limit: Int, $offset: Int) { users(limit: $limit, offset: $offset) { id name email role createdAt } }\",\n  \"variables\": { \"limit\": 10, \"offset\": 0 }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/graphql",
+              "host": ["{{base_url}}"],
+              "path": ["graphql"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('GraphQL query returns 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('No GraphQL errors', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.not.have.property('errors');",
+                  "});",
+                  "",
+                  "pm.test('Returns users data', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.data).to.have.property('users');",
+                  "    pm.expect(json.data.users).to.be.an('array');",
+                  "});",
+                  "",
+                  "pm.test('Users have required fields', function () {",
+                  "    const json = pm.response.json();",
+                  "    if (json.data.users.length > 0) {",
+                  "        const user = json.data.users[0];",
+                  "        pm.expect(user).to.have.all.keys('id', 'name', 'email', 'role', 'createdAt');",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Query single user by ID",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"query GetUser($id: ID!) { user(id: $id) { id name email role posts { id title } } }\",\n  \"variables\": { \"id\": \"{{created_user_id}}\" }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/graphql",
+              "host": ["{{base_url}}"],
+              "path": ["graphql"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Returns correct user with nested posts', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.data.user).to.have.property('id');",
+                  "    pm.expect(json.data.user).to.have.property('posts');",
+                  "    pm.expect(json.data.user.posts).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Query with invalid field (schema validation)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"{ users { id nonExistentField } }\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/graphql",
+              "host": ["{{base_url}}"],
+              "path": ["graphql"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Invalid field returns errors', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('errors');",
+                  "    pm.expect(json.errors).to.be.an('array').and.not.empty;",
+                  "});",
+                  "",
+                  "pm.test('Error message mentions the invalid field', function () {",
+                  "    const json = pm.response.json();",
+                  "    const errorMsg = JSON.stringify(json.errors).toLowerCase();",
+                  "    pm.expect(errorMsg).to.include('nonexistentfield');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Mutations",
+      "item": [
+        {
+          "name": "Create user mutation",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"mutation CreateUser($input: CreateUserInput!) { createUser(input: $input) { id name email role } }\",\n  \"variables\": {\n    \"input\": {\n      \"name\": \"Test User\",\n      \"email\": \"testuser-{{$timestamp}}@example.com\",\n      \"role\": \"viewer\"\n    }\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/graphql",
+              "host": ["{{base_url}}"],
+              "path": ["graphql"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mutation returns 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('No errors in response', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.not.have.property('errors');",
+                  "});",
+                  "",
+                  "pm.test('User was created with correct data', function () {",
+                  "    const json = pm.response.json();",
+                  "    const user = json.data.createUser;",
+                  "    pm.expect(user).to.have.property('id');",
+                  "    pm.expect(user.name).to.eql('Test User');",
+                  "    pm.expect(user.role).to.eql('viewer');",
+                  "    pm.collectionVariables.set('created_user_id', user.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update user mutation",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"mutation UpdateUser($id: ID!, $input: UpdateUserInput!) { updateUser(id: $id, input: $input) { id name role } }\",\n  \"variables\": {\n    \"id\": \"{{created_user_id}}\",\n    \"input\": {\n      \"name\": \"Updated Test User\",\n      \"role\": \"editor\"\n    }\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/graphql",
+              "host": ["{{base_url}}"],
+              "path": ["graphql"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Update mutation returns 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('User was updated', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.data.updateUser.name).to.eql('Updated Test User');",
+                  "    pm.expect(json.data.updateUser.role).to.eql('editor');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete user mutation",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"mutation DeleteUser($id: ID!) { deleteUser(id: $id) { success message } }\",\n  \"variables\": { \"id\": \"{{created_user_id}}\" }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/graphql",
+              "host": ["{{base_url}}"],
+              "path": ["graphql"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Delete mutation returns 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Deletion confirmed', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.data.deleteUser.success).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Error Handling",
+      "item": [
+        {
+          "name": "Malformed query",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"{ this is not valid graphql \"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/graphql",
+              "host": ["{{base_url}}"],
+              "path": ["graphql"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Malformed query returns errors', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('errors');",
+                  "});",
+                  "",
+                  "pm.test('Server does not crash (no 500)', function () {",
+                  "    pm.expect(pm.response.code).to.not.eql(500);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Query without authentication",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"{ users { id email } }\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/graphql",
+              "host": ["{{base_url}}"],
+              "path": ["graphql"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Unauthenticated query is rejected', function () {",
+                  "    const code = pm.response.code;",
+                  "    const json = pm.response.json();",
+                  "    // Some APIs return 401, others return 200 with GraphQL errors",
+                  "    const hasAuthError = code === 401 || (json.errors && JSON.stringify(json.errors).toLowerCase().includes('auth'));",
+                  "    pm.expect(hasAuthError).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

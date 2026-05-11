@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Test reports (generated, not committed)
+reports/
+
+# Environment files with real secrets
+# Uncomment the line below if you store real credentials locally
+# environments/*.postman_environment.json
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs
+*.log
+npm-debug.log*

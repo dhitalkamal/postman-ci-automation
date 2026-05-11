@@ -1,0 +1,29 @@
+{
+  "name": "postman-ci-automation",
+  "version": "1.0.0",
+  "description": "Automate API testing with GitHub Actions and Newman. Supports REST and GraphQL with HTML reports and Slack notifications.",
+  "scripts": {
+    "test:rest:crud": "newman run collections/rest/crud-operations.postman_collection.json --environment environments/dev.postman_environment.json --reporters cli,htmlextra --reporter-htmlextra-export reports/crud-report.html",
+    "test:rest:auth": "newman run collections/rest/authentication.postman_collection.json --environment environments/dev.postman_environment.json --reporters cli,htmlextra --reporter-htmlextra-export reports/auth-report.html",
+    "test:graphql": "newman run collections/graphql/graphql-operations.postman_collection.json --environment environments/dev.postman_environment.json --reporters cli,htmlextra --reporter-htmlextra-export reports/graphql-report.html",
+    "test:all": "npm run test:rest:crud && npm run test:rest:auth && npm run test:graphql",
+    "test:rest": "npm run test:rest:crud && npm run test:rest:auth"
+  },
+  "keywords": [
+    "postman",
+    "newman",
+    "api-testing",
+    "github-actions",
+    "ci-cd",
+    "rest-api",
+    "graphql",
+    "automation",
+    "testing"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "newman": "^6.0.0",
+    "newman-reporter-htmlextra": "^1.23.0"
+  }
+}
